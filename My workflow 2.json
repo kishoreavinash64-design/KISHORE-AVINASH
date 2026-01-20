@@ -1,0 +1,486 @@
+{
+  "name": "My workflow 2",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Smart Reading AI - Upload Document",
+        "formDescription": "Upload a document (PDF, Word, Excel, etc.) for AI-powered analysis, summarization, and key information extraction",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Upload Document",
+              "fieldType": "file",
+              "fieldName": "document",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Analysis Focus",
+              "fieldName": "analysisFocus",
+              "placeholder": "What would you like to focus on? (optional)"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d73932fd-df39-4b0a-9400-380af9a8a34b",
+      "name": "Upload Document Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        -544,
+        1856
+      ],
+      "webhookId": "004b72fa-5354-4035-9936-a4cd43a02262"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "documentName",
+              "value": "={{ $json.document[0].filename }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "documentType",
+              "value": "={{ $json.document[0].mimetype }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "documentSize",
+              "value": "={{ $json.document[0].size }}",
+              "type": "number"
+            },
+            {
+              "id": "id-4",
+              "name": "analysisFocus",
+              "value": "={{ $json.analysisFocus || 'General analysis' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "814d0ee4-6fdb-4ca3-bb10-602b18f36551",
+      "name": "Workflow Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -320,
+        1856
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "binaryPropertyName": "document",
+        "options": {}
+      },
+      "id": "f3c53d77-6e1a-40ff-9160-8ad08ea2f351",
+      "name": "Extract Text from Document",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -96,
+        1856
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "82f4b2b9-f65d-4fc0-8b9c-908f430accdf",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        96,
+        1536
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "X09RD4w1Nxp8gt0V",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"document_type\": {\n      \"type\": \"string\",\n      \"description\": \"Type of document (e.g., report, article, contract, invoice)\"\n    },\n    \"main_topics\": {\n      \"type\": \"array\",\n      \"items\": {\"type\": \"string\"},\n      \"description\": \"Main topics covered in the document\"\n    },\n    \"key_entities\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"name\": {\"type\": \"string\"},\n          \"type\": {\"type\": \"string\"},\n          \"context\": {\"type\": \"string\"}\n        }\n      },\n      \"description\": \"Important entities mentioned (people, organizations, locations)\"\n    },\n    \"sentiment\": {\n      \"type\": \"string\",\n      \"enum\": [\"positive\", \"neutral\", \"negative\", \"mixed\"],\n      \"description\": \"Overall sentiment of the document\"\n    },\n    \"complexity_level\": {\n      \"type\": \"string\",\n      \"enum\": [\"basic\", \"intermediate\", \"advanced\", \"expert\"],\n      \"description\": \"Reading complexity level\"\n    },\n    \"actionable_items\": {\n      \"type\": \"array\",\n      \"items\": {\"type\": \"string\"},\n      \"description\": \"Action items or tasks mentioned\"\n    }\n  },\n  \"required\": [\"document_type\", \"main_topics\", \"sentiment\"]\n}"
+      },
+      "id": "b6dc7f43-6c52-4f4b-ab50-e34a42adb33d",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        304,
+        1536
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert document analyzer with deep reading comprehension capabilities.\n\nAnalyze the following document and provide a comprehensive analysis:\n\nDocument Name: {{ $('Workflow Configuration').item.json.documentName }}\nAnalysis Focus: {{ $('Workflow Configuration').item.json.analysisFocus }}\n\nDocument Content:\n{{ $json.text }}\n\nProvide a thorough analysis including:\n1. Document type classification\n2. Main topics and themes\n3. Key entities (people, organizations, locations) with context\n4. Overall sentiment and tone\n5. Complexity level for readers\n6. Any actionable items or tasks mentioned\n\nBe precise, thorough, and structure your response according to the schema.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a professional document analysis AI. Provide accurate, structured insights from documents."
+        }
+      },
+      "id": "f80bfe64-402d-445b-9954-f40f7a5f8fdf",
+      "name": "AI Document Analyzer",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        96,
+        1472
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "fb5fd54a-17e9-40dd-ab1e-2684b4e3edab",
+      "name": "Document Summarizer",
+      "type": "@n8n/n8n-nodes-langchain.chainSummarization",
+      "typeVersion": 2.1,
+      "position": [
+        128,
+        1744
+      ]
+    },
+    {
+      "parameters": {
+        "text": "={{ $json.text }}",
+        "attributes": {
+          "attributes": [
+            {
+              "name": "Key Facts",
+              "description": "The most important facts, statistics, or data points from the document"
+            },
+            {
+              "name": "Main Arguments",
+              "description": "Primary arguments, claims, or conclusions presented"
+            },
+            {
+              "name": "Important Dates",
+              "description": "Significant dates, deadlines, or time periods mentioned"
+            },
+            {
+              "name": "Key People",
+              "description": "Important individuals mentioned and their roles"
+            },
+            {
+              "name": "Critical Numbers",
+              "description": "Important numerical data, percentages, amounts, or metrics"
+            },
+            {
+              "name": "Recommendations",
+              "description": "Any recommendations, suggestions, or proposed actions"
+            }
+          ]
+        },
+        "options": {
+          "systemPromptTemplate": "You are an expert information extraction system. Extract only the most relevant and important information from documents. Be precise and comprehensive."
+        }
+      },
+      "id": "c60d0df6-98b9-4820-85a2-b89e87945f98",
+      "name": "Extract Key Information",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        128,
+        2256
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.5
+        }
+      },
+      "id": "ad2e7e18-9cee-4b08-b407-b1290fa62b27",
+      "name": "OpenAI for Summarizer",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        208,
+        1968
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "X09RD4w1Nxp8gt0V",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "8b1db9a0-3e3c-4afc-afb4-3cb4170e0102",
+      "name": "OpenAI for Information Extractor",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        208,
+        2480
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "X09RD4w1Nxp8gt0V",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "spreadsheet",
+        "title": "={{ 'Document Analysis - ' + $('Workflow Configuration').item.json.documentName + ' - ' + $now.toFormat('yyyy-MM-dd HH:mm') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        704,
+        1648
+      ],
+      "id": "259fbaee-e498-41f9-8656-8f8aab35aaa3",
+      "name": "Create spreadsheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "n6SPymxmqDYv2rVs",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "id": "7447e43a-6796-421f-83c2-96671bb81a9b",
+      "name": "Merge Analysis Results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        480,
+        1648
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "kishorekumarkt3@gmail.com",
+        "subject": "Response ",
+        "message": "Your document analysis is complete. The results have been saved to a Google Sheet.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        912,
+        1648
+      ],
+      "id": "f9ab7967-7c6d-442d-8efe-b326e42d8b00",
+      "name": "Send a message",
+      "webhookId": "13046cfa-a52f-4ecd-bf40-063182444896",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmBAo13hBiMItcFX",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Upload Document Form": {
+      "main": [
+        [
+          {
+            "node": "Workflow Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Configuration": {
+      "main": [
+        [
+          {
+            "node": "Extract Text from Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Text from Document": {
+      "main": [
+        [
+          {
+            "node": "AI Document Analyzer",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Document Summarizer",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Extract Key Information",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Document Analyzer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Document Analyzer",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI for Summarizer": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Document Summarizer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI for Information Extractor": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract Key Information",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Document Analyzer": {
+      "main": [
+        [
+          {
+            "node": "Merge Analysis Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Document Summarizer": {
+      "main": [
+        [
+          {
+            "node": "Merge Analysis Results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Analysis Results": {
+      "main": [
+        [
+          {
+            "node": "Create spreadsheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Key Information": {
+      "main": [
+        [
+          {
+            "node": "Merge Analysis Results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Create spreadsheet": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "90c40e02-e93e-49ba-ad49-fb63cab34333",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "232c9821547b8285ca497febe816a6e12e127629252621f71475d5a6ae35248b"
+  },
+  "id": "mp_EMVcgLKSwuAYc2R0gt",
+  "tags": []
+}
